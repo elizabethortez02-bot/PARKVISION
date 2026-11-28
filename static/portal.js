@@ -233,52 +233,49 @@ function render() {
     $('hero').innerHTML = `
 
         <h1>
-            ${
-                publicPage
-                    ? 'Disponibilidad del estacionamiento'
-                    : isAdmin()
-                        ? 'Centro de operaciones'
-                        : adminPage
-                            ? 'Administración'
-                            : 'Encuentra tu espacio'
-            }
+            ${publicPage
+            ? 'Disponibilidad del estacionamiento'
+            : isAdmin()
+                ? 'Centro de operaciones'
+                : adminPage
+                    ? 'Administración'
+                    : 'Encuentra tu espacio'
+        }
         </h1>
 
         <p class="${online ? 'good' : 'bad'}">
-            ${
-                online
-                    ? (
-                        data.source === 'camara'
-                            ? 'Monitoreo activo'
-                            : 'Fuente de demostración activa'
-                    )
-                    : 'Disponibilidad sin confirmar · Reservas suspendidas'
-            }
+            ${online
+            ? (
+                data.source === 'camara'
+                    ? 'Monitoreo activo'
+                    : 'Fuente de demostración activa'
+            )
+            : 'Disponibilidad sin confirmar · Reservas suspendidas'
+        }
         </p>
 
         <div class="metrics">
 
             ${metric(
-                'Libres físicamente',
-                online ? total - occupied : '—'
-            )}
+            'Libres físicamente',
+            online ? total - occupied : '—'
+        )}
 
             ${metric(
-                'Cupos directos',
-                online ? (direct ?? '—') : '—'
-            )}
+            'Cupos directos',
+            online ? (direct ?? '—') : '—'
+        )}
 
-            ${
-                !publicPage
-                    ? metric(
-                        'Ocupados',
-                        online ? occupied : '—'
-                    ) + metric(
-                        'Ocupación física',
-                        online ? pct + '%' : '—'
-                    )
-                    : ''
-            }
+            ${!publicPage
+            ? metric(
+                'Ocupados',
+                online ? occupied : '—'
+            ) + metric(
+                'Ocupación física',
+                online ? pct + '%' : '—'
+            )
+            : ''
+        }
 
         </div>
 
@@ -318,18 +315,16 @@ function render() {
         return `
 
             <button
-                class="space ${state} ${
-                    selectable && selected === s.id
-                        ? 'selected'
-                        : ''
-                }"
+                class="space ${state} ${selectable && selected === s.id
+                ? 'selected'
+                : ''
+            }"
                 style="grid-area:p${Number(s.id)}"
                 data-space="${Number(s.id)}"
-                ${
-                    selectable
-                        ? `aria-pressed="${selected === s.id}"`
-                        : 'disabled'
-                }
+                ${selectable
+                ? `aria-pressed="${selected === s.id}"`
+                : 'disabled'
+            }
             >
 
                 <strong>${p(s.id)}</strong>
@@ -342,7 +337,7 @@ function render() {
 
     }).join('');
 
-    
+
     $('mapHint').textContent = online
         ? 'Selecciona un espacio disponible. Puedes cambiar tu elección.'
         : 'La disponibilidad no puede confirmarse en este momento.';
@@ -420,7 +415,7 @@ function render() {
 
     }
 
-   
+
     $('overview').hidden = !isAdmin();
 
     $('donut').innerHTML = online
@@ -455,7 +450,7 @@ function render() {
 
     $('adminInsights').hidden = !isAdmin();
 
-    
+
     const a = data.analytics || {};
 
     const alerts =
@@ -477,7 +472,7 @@ function render() {
 
     `).join('');
 
-    
+
     $('loginForm').hidden = !!data.user;
     $('logout').hidden = !data.user;
     $('support').hidden = !isDriver();
@@ -651,18 +646,16 @@ function renderReserve() {
         ? `
 
             <p>
-                ${
-                    q.status === 'offered'
-                        ? 'Cupo ofrecido'
-                        : 'En espera · posición ' +
-                            esc(q.position ?? '—')
-                }
+                ${q.status === 'offered'
+            ? 'Cupo ofrecido'
+            : 'En espera · posición ' +
+            esc(q.position ?? '—')
+        }
             </p>
 
-            ${
-                q.status === 'offered'
+            ${q.status === 'offered'
 
-                    ? `
+            ? `
                         <div
                             class="countdown"
                             data-expiry="${Number(q.expires)}"
@@ -671,8 +664,8 @@ function renderReserve() {
                         </div>
                     `
 
-                    : ''
-            }
+            : ''
+        }
 
         `
 
@@ -777,17 +770,16 @@ function renderAdmin() {
 
     list('maintenance', data.spaces, s => item(
 
-        `${p(s.id)} · ${
-            s.occupied
-                ? 'Ocupado'
-                : s.blocked
-                    ? 'Mantenimiento'
-                    : 'Libre'
+        `${p(s.id)} · ${s.occupied
+            ? 'Ocupado'
+            : s.blocked
+                ? 'Mantenimiento'
+                : 'Libre'
         }`,
 
         data.online &&
-        !s.occupied &&
-        !(s.assigned ?? (s.visit != null))
+            !s.occupied &&
+            !(s.assigned ?? (s.visit != null))
 
             ? button(
                 s.blocked ? 'Habilitar' : 'Bloquear',
@@ -950,7 +942,7 @@ function rotationChart(rows) {
 
     `).join('') +
 
-    `
+        `
         <p class="chart-note">
             Visitas con estacionamiento registradas
             por el servidor.
@@ -1127,12 +1119,12 @@ function trendChart() {
 
             ${records.map(v =>
 
-                row(
-                    dateLabel(v.fecha),
-                    v.ocupados + ' ocupados'
-                )
+        row(
+            dateLabel(v.fecha),
+            v.ocupados + ' ocupados'
+        )
 
-            ).join('')}
+    ).join('')}
 
         </details>
 
@@ -1159,7 +1151,7 @@ function renderInsights() {
             'Duración promedio',
 
             validNum(a.average_minutes) &&
-            a.completed > 0
+                a.completed > 0
 
                 ? a.average_minutes + ' min'
 
@@ -1200,7 +1192,7 @@ function renderInsights() {
             'Disponibilidad física',
 
             data.online &&
-            validNum(s.porcentaje_disponibilidad)
+                validNum(s.porcentaje_disponibilidad)
 
                 ? s.porcentaje_disponibilidad + '%'
 
@@ -1230,13 +1222,13 @@ function renderInsights() {
 
         $('homeRotation').innerHTML =
 
-            rotationChart(a.rotation);
+        rotationChart(a.rotation);
 
     $('reportTrend').innerHTML =
 
         $('homeTrend').innerHTML =
 
-            trendChart();
+        trendChart();
 
 }
 
@@ -1329,8 +1321,7 @@ function tick() {
 
         e.textContent = Number.isFinite(n)
 
-            ? `${Math.floor(n / 60)}:${
-                String(n % 60).padStart(2, '0')
+            ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')
             }`
 
             : '—';
@@ -1345,10 +1336,6 @@ function notice(s) {
 
 }
 
-// ==========================================
-// CONSULTA DEL ESTADO DEL SERVIDOR
-// FUNCIÓN CORREGIDA
-// ==========================================
 
 async function refresh() {
 
@@ -1358,7 +1345,7 @@ async function refresh() {
 
     try {
 
-        const response = await fetch('/api/estado', {
+        const response = await fetch('/api/estado?portal=' + currentPortal, {
 
             cache: 'no-store'
 
