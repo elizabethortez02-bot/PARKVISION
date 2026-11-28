@@ -976,3 +976,38 @@ details summary {
         grid-template-columns: repeat(2, minmax(0, 1fr))
     }
 }
+/* Identificación de la interfaz actual */
+
+.top-actions a {
+    padding: 9px 13px;
+    border-radius: 9px;
+    text-decoration: none;
+    font-weight: 600;
+    transition: background .2s, color .2s;
+}
+
+.top-actions a:hover {
+    background: #eeeaff;
+    color: #6554dc;
+}
+
+.top-actions a[aria-current="page"] {
+    background: #6554dc;
+    color: #ffffff;
+}
+
+@media (max-width: 720px) {
+
+    .top-actions {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .top-actions a {
+        font-size: 11px;
+        padding: 8px;
+    }
+
+}

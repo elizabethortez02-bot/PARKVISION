@@ -20,8 +20,21 @@
         <header>
             <div><button id="menuToggle" class="secondary mobile-menu" aria-label="Abrir menú">☰</button><span
                     class="eyebrow">PARKVISION / <span id="crumb">Inicio</span></span></div>
-            <div class="top-actions"><a href="/">Conductor</a><a href="/admin">Administración</a><a
-                    href="/entrada">Entrada</a></div>
+            <nav class="top-actions" aria-label="Interfaces del sistema">
+
+                <a href="/" data-portal="driver">
+                    Portal del conductor
+                </a>
+
+                <a href="/admin" data-portal="admin">
+                    Administración
+                </a>
+
+                <a href="/entrada" data-portal="public">
+                    Pantalla pública
+                </a>
+
+            </nav>
         </header>
         <main>
             <div id="demo" class="alert-line" hidden>VISTA PREVIA · Datos ficticios · Sin conexión a la maqueta</div>

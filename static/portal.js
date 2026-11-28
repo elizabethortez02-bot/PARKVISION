@@ -1,6 +1,24 @@
 'use strict';
 const $ = id => document.getElementById(id), esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])), p = n => 'P' + String(n).padStart(2, '0');
 const adminPage = location.pathname === '/admin', publicPage = location.pathname === '/entrada';
+// Identificar el portal que se está utilizando.
+
+const currentPortal = publicPage
+    ? 'public'
+    : adminPage
+        ? 'admin'
+        : 'driver';
+
+document.querySelectorAll('[data-portal]').forEach(link => {
+
+    if (link.dataset.portal === currentPortal) {
+        link.setAttribute('aria-current', 'page');
+    } else {
+        link.removeAttribute('aria-current');
+    }
+
+});
+// Fin de la identificación del portal.
 let occupancyHistory = [], historyBusy = false, historyUpdated = 0;
 let data = {}, active = 'home', selected = null, busy = false, loading = false, navKey = '', settingsLoaded = false;
 const driverNav = [['home', 'Inicio'], ['reserve', 'Reservaciones'], ['profile', 'Mi cuenta']], adminNav = [['home', 'Dashboard'], ['monitor', 'Monitoreo'], ['reservations', 'Reservaciones'], ['reports', 'Analítica'], ['settings', 'Configuración'], ['profile', 'Mi cuenta']];
@@ -19,11 +37,100 @@ function render() {
     $('hero').innerHTML = `<h1>${publicPage ? 'Disponibilidad del estacionamiento' : isAdmin() ? 'Centro de operaciones' : adminPage ? 'Administración' : 'Encuentra tu espacio'}</h1><p class="${online ? 'good' : 'bad'}">${online ? (data.source === 'camara' ? 'Monitoreo activo' : 'Fuente de demostración activa') : 'Disponibilidad sin confirmar · Reservas suspendidas'}</p><div class="metrics">${metric('Libres físicamente', online ? total - occupied : '—')}${metric('Cupos directos', online ? (direct ?? '—') : '—')}${!publicPage ? metric('Ocupados', online ? occupied : '—') + metric('Ocupación física', online ? pct + '%' : '—') : ''}</div>`;
     if (!free.some(s => s.id === selected)) selected = free[0]?.id ?? null;
     $('map').innerHTML = spaces.map(s => { const state = !online ? 'unknown' : s.occupied ? 'occupied' : s.blocked ? 'blocked' : (s.assigned ?? (s.visit != null)) ? 'assigned' : 'free'; const label = { unknown: 'Sin confirmar', occupied: 'Ocupado', blocked: 'Mantenimiento', assigned: 'Comprometido', free: 'Libre' }[state]; const selectable = !adminPage && !publicPage && state === 'free'; return `<button class="space ${state} ${selectable && selected === s.id ? 'selected' : ''}" style="grid-area:p${Number(s.id)}" data-space="${Number(s.id)}" ${selectable ? `aria-pressed="${selected === s.id}"` : 'disabled'}><strong>${p(s.id)}</strong>${label}</button>` }).join('');
-    $('mapHint').textContent = 'La cámara determina la ocupación. Un destino sugerido no bloquea un espacio.'; $('suggestion').innerHTML = !adminPage && !publicPage && selected !== null ? `<div class="assistant"><b>Recomendado: ${p(free[0].id)}</b><p>Tu elección: ${p(selected)}. Puedes cambiarla o estacionarte en otro espacio libre.</p></div>` : '';
+    // Información y recomendaciones para el conductor.
+
+    $('mapHint').textContent = online
+        ? 'Selecciona un espacio disponible. Puedes cambiar tu elección.'
+        : 'La disponibilidad no puede confirmarse en este momento.';
+
+    $('suggestion').textContent = '';
+
+    if (!adminPage && !publicPage) {
+
+        if (!online) {
+
+            $('suggestion').innerHTML = `
+            <div class="alert-line">
+                <b>Monitoreo no disponible</b>
+                <p>Espera a que se restablezca la conexión.</p>
+            </div>
+        `;
+
+        } else if (free.length === 0) {
+
+            $('suggestion').innerHTML = `
+            <div class="assistant">
+                <b>No hay espacios disponibles</b>
+                <p>Consulta las reservaciones y la fila virtual.</p>
+                <button data-go="reserve">
+                    Consultar disponibilidad
+                </button>
+            </div>
+        `;
+
+        } else if (selected !== null) {
+
+            $('suggestion').innerHTML = `
+            <div class="assistant">
+                <b>Espacio recomendado: ${p(free[0].id)}</b>
+
+                <p>Tu destino elegido: ${p(selected)}</p>
+
+                <p>
+                    Puedes estacionarte en cualquier otro espacio
+                    habilitado y disponible.
+                </p>
+
+                <small>
+                    Esta selección no reserva un espacio exclusivo.
+                    La disponibilidad puede cambiar antes de llegar.
+                </small>
+            </div>
+        `;
+
+        }
+
+    }
     $('overview').hidden = !isAdmin(); $('donut').innerHTML = online ? `<div class="donut" style="--pct:${pct}%"><span>${pct}%</span></div>` : '<p>Sin lectura confiable.</p>'; $('overviewStats').innerHTML = row('Ocupados', online ? occupied : '—') + row('Bloqueados', spaces.filter(s => s.blocked).length) + row('Cupos directos', online ? direct ?? '—' : '—'); $('quick').hidden = !isAdmin(); $('driverCTA').hidden = adminPage || publicPage;
     $('adminInsights').hidden = !isAdmin();
     const a = data.analytics || {}; const alerts = a.alerts || (a.alert ? [a.alert] : []); $('quickAlerts').innerHTML = (!online ? ['Cámara sin lectura confiable.'] : alerts.length ? alerts : ['Sin recomendaciones adicionales.']).map(x => `<div class="alert-line">${esc(x)}</div>`).join('');
-    $('loginForm').hidden = !!data.user; $('logout').hidden = !data.user; $('support').hidden = !isDriver(); $('account').innerHTML = data.user ? `<p><b>${esc(data.user.name)}</b> · ${esc(data.user.carnet || data.user.role)}</p>` : '<p>Inicia sesión para reservar. Consultar disponibilidad no requiere cuenta.</p>';
+    // Presentar la cuenta según el portal utilizado.
+
+    $('loginForm').hidden = !!data.user;
+    $('logout').hidden = !data.user;
+    $('support').hidden = !isDriver();
+
+    if (!data.user) {
+
+        $('account').innerHTML = adminPage
+            ? '<p>Inicia sesión con tu cuenta administrativa.</p>'
+            : '<p>Consulta la disponibilidad libremente. Inicia sesión para reservar.</p>';
+
+    } else if (
+        (adminPage && role() !== 'admin') ||
+        (!adminPage && !publicPage && role() !== 'driver')
+    ) {
+
+        $('account').innerHTML = `
+        <div class="alert-line">
+            <b>Estás utilizando otra clase de cuenta.</b>
+            <p>Cierra sesión e inicia con la cuenta correspondiente a este portal.</p>
+        </div>
+    `;
+
+    } else {
+
+        $('account').innerHTML = `
+        <p>
+            <b>${esc(data.user.name)}</b>
+        </p>
+
+        <p>
+            ${esc(data.user.carnet || 'Administrador')}
+        </p>
+    `;
+
+    }
     if (isDriver()) renderReserve(); else { $('reserveState').innerHTML = '<p>Inicia sesión con tu cuenta institucional.</p><button data-go="profile">Iniciar sesión</button>'; $('queueState').textContent = ''; $('reserveActions').textContent = '' }
     if (isAdmin()) { renderAdmin(); renderInsights(); loadHistory() } else { occupancyHistory = []; historyUpdated = 0; for (const id of ['adminKpis', 'homeTrend', 'homeRotation', 'reportTrend']) $(id).textContent = ''; for (const id of ['maintenance', 'incidents', 'allreservations', 'allqueue', 'reports', 'rotation', 'events']) $(id).textContent = ''; $('camera').hidden = true; $('camera').removeAttribute('src'); settingsLoaded = false; }
 }
@@ -69,7 +176,78 @@ async function loadHistory() {
 
 function tick() { document.querySelectorAll('[data-expiry]').forEach(e => { let n = Math.max(0, Math.ceil(Number(e.dataset.expiry) - Date.now() / 1000)); e.textContent = Number.isFinite(n) ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : '—' }) }
 function notice(s) { $('notice').textContent = s; }
-async function refresh() { if (loading) return; loading = true; try { const r = await fetch('/api/estado', { cache: 'no-store' }); if (!r.ok) throw Error('No se pudo consultar el estado'); const next = await r.json(); if (!Array.isArray(next.spaces)) throw Error('Servidor aún no integrado con el portal definitivo'); data = next; render() } catch (e) { data = { ...data, online: false, user: null, available: null, reservable: false }; render(); notice(e.message) } finally { loading = false } }
+// Consultar el estado real proporcionado por el servidor.
+
+async function refresh() {
+
+    if (loading) return;
+
+    loading = true;
+
+    try {
+
+        const response = await fetch('/api/estado', {
+            cache: 'no-store'
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                'No se pudo consultar el estacionamiento.'
+            );
+        }
+
+        const next = await response.json();
+
+        if (!Array.isArray(next.spaces)) {
+            throw new Error(
+                'El servidor todavía no proporciona los datos del portal.'
+            );
+        }
+
+        data = next;
+
+        render();
+
+    } catch (error) {
+
+        // Conservar únicamente los identificadores del mapa.
+        // No presentar lecturas antiguas como actuales.
+
+        const previousSpaces = Array.isArray(data.spaces)
+            ? data.spaces
+            : [];
+
+        data = {
+            demo: data.demo === true,
+            source: data.source,
+            online: false,
+            user: null,
+            available: null,
+            reservable: false,
+            spaces: previousSpaces.map(space => ({
+                id: space.id,
+                occupied: false,
+                blocked: false,
+                assigned: false
+            }))
+        };
+
+        occupancyHistory = [];
+        historyUpdated = 0;
+
+        render();
+
+        notice(error.message);
+
+    } finally {
+
+        loading = false;
+
+    }
+
+}
+// Consultar el estado real proporcionado por el servidor.
+{ if (loading) return; loading = true; try { const r = await fetch('/api/estado', { cache: 'no-store' }); if (!r.ok) throw Error('No se pudo consultar el estado'); const next = await r.json(); if (!Array.isArray(next.spaces)) throw Error('Servidor aún no integrado con el portal definitivo'); data = next; render() } catch (e) { data = { ...data, online: false, user: null, available: null, reservable: false }; render(); notice(e.message) } finally { loading = false } }
 async function act(action, params = {}) { if (busy) return; busy = true; try { const r = await fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(data.csrf ? { 'X-CSRF-Token': data.csrf } : {}) }, body: JSON.stringify({ action, ...params }) }); const j = await r.json(); if (!r.ok || j.ok !== true) throw Error(j.error || 'No se completó la operación'); notice(j.message || 'Operación realizada'); if (action === 'logout' || action === 'login') settingsLoaded = false; await refresh(); if (action === 'login') showView('home'); if (action === 'arrive') showView('home') } catch (e) { notice(e.message) } finally { busy = false } }
 document.body.classList.toggle('public', publicPage); document.body.classList.toggle('driver-mode', !adminPage && !publicPage); $('menuToggle').onclick = () => document.body.classList.toggle('menu-open'); $('camera').onerror = () => { $('camera').hidden = true; $('cameraStatus').textContent = 'Imagen no disponible' };
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.go) { showView(b.dataset.go); if (active === 'monitor') refresh() } if (b.dataset.space && availableSpaces().some(s => s.id === Number(b.dataset.space))) { selected = Number(b.dataset.space); render() } if (b.dataset.action) { const a = b.dataset.action; if (['cancel', 'block', 'resolve'].includes(a) && !confirm('¿Confirmar esta operación?')) return; act(a, { ...(b.dataset.id ? { id: Number(b.dataset.id) } : {}), ...(a === 'arrive' ? { preferred_space: selected } : {}) }) } if (b.dataset.legal) openLegal(b.dataset.legal) });
