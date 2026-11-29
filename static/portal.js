@@ -1,47 +1,1928 @@
-#Código de portal.js
 
-const $ = id => document.getElementById(id), esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])), money = x => '$' + (x / 100).toFixed(2), date = x => x ? new Date(x * 1000).toLocaleString() : '—', left = x => Math.max(0, Math.ceil(x - Date.now() / 1000)) + ' s', p = x => 'P' + String(x).padStart(2, '0'); let data = {}, busy = false, authShown = false; const admin = location.pathname === '/admin', publicView = location.pathname === '/entrada';
-const status = x => ({ active: 'Activa', expired: 'Vencida', used: 'Utilizada', cancelled: 'Cancelada', waiting: 'En espera', offered: 'Oferta disponible', accepted: 'Aceptada', assigned: 'Asignado', parked: 'Estacionado', leaving: 'Salida pendiente', closed: 'Finalizada' }[x] || x);
-function item(s) { return '<div class="item">' + s + '</div>' } function btn(t, a, id) { return `<button onclick="act('${a}',{id:${Number(id)}})">${t}</button>` } function list(id, arr, fn) { $(id).innerHTML = arr?.length ? arr.map(fn).join('') : '<p>Sin registros.</p>' } function notice(s) { $('notice').textContent = s; setTimeout(() => { if ($('notice').textContent === s) $('notice').textContent = '' }, 5500) }
-async function act(action, params = {}) { if (busy) return; busy = true; try { let r = await fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...params }) }); let j = await r.json(); if (!r.ok) throw Error(j.error || 'Error'); notice('Operación realizada'); if (action === 'logout') location.reload(); else await refresh() } catch (e) { notice(e.message) } finally { busy = false } }
-function submitForm(e, a) { e.preventDefault(); act(a, Object.fromEntries(new FormData(e.target))) }
-function confirmVisit(id, space) { let n = prompt('Número de espacio físicamente ocupado y verificado', space); if (n) act('confirm', { id, space: Number(n) }) } function closeVisit(id) { if (confirm('¿Verificó la salida y recibió el pago correspondiente (si aplica)?')) act('close', { id, paid: true }) }
-function cost(v) { return v.status === 'closed' ? v.amount : Math.floor(Math.ceil(Math.max(0, Date.now() / 1000 - v.entered - 900) / 1800) * v.rate / 2) }
-function visit(v, isAdmin) { return item(`<b>${esc(v.plate)} · ${p(v.space)}</b> — ${status(v.status)}<br><small>Ingreso ${date(v.entered)} · ${money(cost(v))}${v.status === 'closed' ? ' · Salida ' + date(v.exited) : ' · ' + Math.max(0, Math.floor((Date.now() / 1000 - v.entered) / 60)) + ' min'}</small>${isAdmin && v.status !== 'closed' ? `<br><button onclick="confirmVisit(${v.id},${v.space})">Confirmar / corregir ubicación</button><button onclick="closeVisit(${v.id})">Finalizar salida</button>${v.status === 'assigned' ? btn('Cancelar ingreso', 'abort', v.id) : ''}` : ''}`) }
-async function refresh() {
-    try {
-        let r = await fetch('/api/estado', { cache: 'no-store' }); if (!r.ok) throw Error('Servidor no disponible'); data = await r.json(); let d = data, isAdmin = admin && d.user?.role === 'admin'; $('logout').hidden = !d.user || publicView; $('hero').innerHTML = `<h1>${!admin && !publicView && d.user?.carnet ? 'Hola, ' + esc(d.user.name) + ' · ' + esc(d.user.carnet) : publicView ? 'Disponibilidad en entrada' : admin ? 'Centro de operaciones' : 'Estaciona sin complicaciones'}</h1><p class="${d.online ? 'good' : 'bad'}">${d.online ? '● Fuente activa' : '● Datos desactualizados · ingresos suspendidos'} · ${d.source === 'camara' ? 'Cámara real' : 'Fotografías de demostración'}</p><div class="metrics">${[['Cupos directos', d.online ? d.available : '—'], ['Ocupados', d.occupied], ['Reservas / ofertas', d.holds], ['Capacidad', 6]].map(([n, v]) => `<div class="metric"><small>${n}</small><strong>${v}</strong></div>`).join('')}</div>`;
-        $('map').innerHTML = `<article><h2>Mapa de espacios</h2><div class="spaces">${d.spaces.map(s => `<div class="space ${s.occupied ? 'occupied' : s.blocked ? 'blocked' : s.assigned ? 'assigned' : ''}"><strong>${p(s.id)}</strong>${s.occupied ? 'Ocupado' : s.blocked ? 'Bloqueado' : s.assigned ? 'Asignado' : 'Libre físico'}${isAdmin ? '<br>' + btn(s.blocked ? 'Habilitar' : 'Bloquear', 'block', s.id) : ''}</div>`).join('')}</div><p>Los cupos reservados no corresponden a un espacio específico.</p></article>`;
-        if (publicView) { $('auth').hidden = true; return } let login = !d.user || (admin && !isAdmin); $('auth').hidden = !login; $('driver').hidden = admin || !d.user; $('admin').hidden = !isAdmin;
-        if (login && !authShown) { authShown = true; $('auth').innerHTML = admin ? `<article><h2>Acceso administrativo</h2><form onsubmit="submitForm(event,'login')"><input name="email" type="email" placeholder="Correo" required><input name="password" type="password" placeholder="Contraseña" required><button>Entrar</button></form></article>` : `<article><h2>Tu carnet es tu acceso</h2><p>Presenta tu carnet al encargado y escanea el QR personal de 90 segundos. No necesitas crear una cuenta ni instalar una aplicación.</p></article>` } if (!d.user) return;
-        if (!admin) { list('vehicles', d.vehicles, v => item(`<b>${esc(v.plate)}</b> · ${esc(v.model)}`)); let old = $('vid').value, opts = d.vehicles.map(v => `<option value="${v.id}">${esc(v.plate)}</option>`).join(''); if ($('vid').innerHTML !== opts) { $('vid').innerHTML = opts; if (old) $('vid').value = old } list('reservations', d.reservations, v => item(`<b>${status(v.status)}</b> · ${'Vinculada a tu carnet'}${v.status === 'active' ? `<br>Vence en ${left(v.expires)} ${btn('Cancelar', 'cancel', v.id)}` : ''}`)); list('queue', d.queue, q => item(`${status(q.status)}${q.status === 'waiting' ? ' · Posición ' + q.position : q.status === 'offered' ? ' · ' + left(q.expires) + ' ' + btn('Aceptar', 'accept', q.id) : ''}${['waiting', 'offered'].includes(q.status) ? btn('Salir de fila', 'leavequeue', q.id) : ''}`)); list('visits', d.visits, v => visit(v, false)) }
-        if (isAdmin) { $('camera').src = '/api/imagen?t=' + Date.now(); if (d.analytics) { let a = d.analytics; $('smart').innerHTML = `<div class=assistant><h2>Smart Assistant</h2><p>${esc(a.alert)}</p><p>Estancia promedio: ${a.average_minutes} min · Reservas vencidas: ${a.expired} · Incidencias abiertas: ${a.incidents}</p><p>Movimiento visual: ${d.motion}%</p>${a.rotation.map(x => `<div>${p(x.space)} · ${x.total} visitas <progress max="${Math.max(1, ...a.rotation.map(y => y.total))}" value="${x.total}"></progress></div>`).join('')}</div>`; } list('allvisits', d.allvisits, v => visit(v, true)); list('allreservations', d.allreservations, v => item(`${esc(v.plate)} · ${esc(v.code)} · ${status(v.status)} · ${date(v.expires)}`)); list('allqueue', d.allqueue, v => item(`${esc(v.plate)} · ${status(v.status)}`)); list('incidents', d.incidents, v => item(`${v.space ? p(v.space) : 'Reporte'} · ${esc(v.description)} · ${date(v.created)} ${v.resolved ? 'Resuelta' : btn('Resolver', 'resolve', v.id)}`)); $('reports').innerHTML = `<p>Ingresos acumulados: <b>${money(d.revenue)}</b> · Visitas finalizadas: <b>${d.completed}</b> · Ocupación física: <b>${Math.round(d.occupied / 6 * 100)}%</b></p>`; list('events', d.events, v => item(`${date(v.created)} · ${esc(v.kind)} · ${esc(v.detail)}`)); list('users', d.users, v => item(`${esc(v.name)} · ${esc(v.role)}`)); for (let k of ['limit', 'minutes', 'rate']) { let el = document.querySelector(`[name=${k}]`); if (!el.value) el.value = d[k] } }
-    } catch (e) {
+'use strict';
+
+const $ = id => document.getElementById(id);
+
+const esc = v => String(v ?? '').replace(
+    /[&<>"']/g,
+    c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[c])
+);
+
+const p = n => 'P' + String(n).padStart(2, '0');
+
+const adminPage = location.pathname === '/admin';
+const publicPage = location.pathname === '/entrada';
+
+const currentPortal = publicPage
+    ? 'public'
+    : adminPage
+        ? 'admin'
+        : 'driver';
+
+document.querySelectorAll('[data-portal]').forEach(link => {
+    if (link.dataset.portal === currentPortal) {
+        link.setAttribute('aria-current', 'page');
+    } else {
+        link.removeAttribute('aria-current');
+    }
+});
+
+
+let occupancyHistory = [];
+let historyBusy = false;
+let historyUpdated = 0;
+
+let data = {};
+let active = 'home';
+let selected = null;
+let busy = false;
+let loading = false;
+let navKey = '';
+let settingsLoaded = false;
+
+
+const driverNav = [
+    ['home', 'Inicio'],
+    ['reserve', 'Reservaciones'],
+    ['profile', 'Mi cuenta']
+];
+
+const adminNav = [
+    ['home', 'Dashboard'],
+    ['monitor', 'Monitoreo'],
+    ['reservations', 'Reservaciones'],
+    ['reports', 'Analítica'],
+    ['settings', 'Configuración'],
+    ['profile', 'Mi cuenta']
+];
+
+const role = () => data.user?.role;
+
+const isAdmin = () =>
+    adminPage && role() === 'admin';
+
+const isDriver = () =>
+    !adminPage && !publicPage && role() === 'driver';
+
+const fmt = t =>
+    Number.isFinite(Number(t)) && Number(t) > 0
+        ? new Date(Number(t) * 1000).toLocaleString()
+        : '—';
+
+const row = (label, value) => `
+    <div class="summary-line">
+        <span>${esc(label)}</span>
+        <b>${esc(value)}</b>
+    </div>
+`;
+
+const button = (label, action, id) => `
+    <button
+        data-action="${action}"
+        ${id == null ? '' : `data-id="${Number(id)}"`}
+    >
+        ${esc(label)}
+    </button>
+`;
+
+const list = (id, items, render) => {
+    $(id).innerHTML =
+        Array.isArray(items) && items.length
+            ? items.map(render).join('')
+            : '<p>Sin registros.</p>';
+};
+
+const item = (s, action = '') => `
+    <div class="item">
+        <span>${s}</span>
+        ${action}
+    </div>
+`;
+
+
+const availableSpaces = () => data.online
+    ? (data.spaces || [])
+        .filter(s =>
+            !s.occupied &&
+            !s.blocked &&
+            !(s.assigned ?? (s.visit != null))
+        )
+        .sort((a, b) => a.id - b.id)
+    : [];
+
+
+function showView(key) {
+
+    const nav = isAdmin()
+        ? adminNav
+        : adminPage
+            ? [['profile', 'Iniciar sesión']]
+            : driverNav;
+
+    if (publicPage) {
+        key = 'home';
+    } else if (!nav.some(n => n[0] === key)) {
+        key = nav[0][0];
+    }
+
+    active = key;
+
+    document.querySelectorAll('[data-view]').forEach(el => {
+        el.hidden = el.dataset.view !== key;
+    });
+
+    document.querySelectorAll('#modules button').forEach(b => {
+
+        b.classList.toggle(
+            'active',
+            b.dataset.go === key
+        );
+
+        b.setAttribute(
+            'aria-current',
+            b.dataset.go === key ? 'page' : 'false'
+        );
+
+    });
+
+    $('crumb').textContent =
+        nav.find(n => n[0] === key)?.[1] || 'Inicio';
+
+    document.body.classList.remove('menu-open');
+
+}
+
+function nav() {
+
+    const n = publicPage
+        ? []
+        : isAdmin()
+            ? adminNav
+            : adminPage
+                ? [['profile', 'Iniciar sesión']]
+                : driverNav;
+
+    const k = n.map(x => x[0]).join();
+
+    if (k !== navKey) {
+
+        navKey = k;
+
+        $('modules').innerHTML = n.map(
+            ([key, label]) => `
+                <button data-go="${key}">
+                    ${esc(label)}
+                </button>
+            `
+        ).join('');
+
+        showView(
+            adminPage && !isAdmin()
+                ? 'profile'
+                : active
+        );
+
+    }
+
+}
+
+function metric(n, v) {
+
+    return `
+        <div class="metric">
+            <small>${esc(n)}</small>
+            <strong>${esc(v)}</strong>
+        </div>
+    `;
+
+}
+
+
+function render() {
+
+    nav();
+
+    $('demo').hidden = !data.demo;
+
+    const spaces = data.spaces || [];
+    const online = data.online === true;
+    const total = spaces.length;
+
+    const occupied = spaces.filter(
+        s => s.occupied
+    ).length;
+
+    const free = availableSpaces();
+
+    const pct = total
+        ? Math.round(occupied / total * 100)
+        : 0;
+
+    const direct = Number.isInteger(data.available)
+        ? Math.max(0, data.available)
+        : null;
+
+    // Encabezado según la interfaz.
 
     $('hero').innerHTML = `
-        <h1>Conexión no disponible</h1>
-        <p class="bad">
-            No se puede consultar el estado del estacionamiento.
-            Intente nuevamente en unos segundos.
+
+        <h1>
+            ${publicPage
+            ? 'Disponibilidad del estacionamiento'
+            : isAdmin()
+                ? 'Centro de operaciones'
+                : adminPage
+                    ? 'Administración'
+                    : 'Encuentra tu espacio'
+        }
+        </h1>
+
+        <p class="${online ? 'good' : 'bad'}">
+            ${online
+            ? (
+                data.source === 'camara'
+                    ? 'Monitoreo activo'
+                    : 'Fuente de demostración activa'
+            )
+            : 'Disponibilidad sin confirmar · Reservas suspendidas'
+        }
+        </p>
+
+        <div class="metrics">
+
+            ${metric(
+            'Libres físicamente',
+            online ? total - occupied : '—'
+        )}
+
+            ${metric(
+            'Cupos directos',
+            online ? (direct ?? '—') : '—'
+        )}
+
+            ${!publicPage
+            ? metric(
+                'Ocupados',
+                online ? occupied : '—'
+            ) + metric(
+                'Ocupación física',
+                online ? pct + '%' : '—'
+            )
+            : ''
+        }
+
+        </div>
+
+    `;
+
+
+    if (!free.some(s => s.id === selected)) {
+        selected = free[0]?.id ?? null;
+    }
+
+
+    $('map').innerHTML = spaces.map(s => {
+
+        const state = !online
+            ? 'unknown'
+            : s.occupied
+                ? 'occupied'
+                : s.blocked
+                    ? 'blocked'
+                    : (s.assigned ?? (s.visit != null))
+                        ? 'assigned'
+                        : 'free';
+
+        const label = {
+            unknown: 'Sin confirmar',
+            occupied: 'Ocupado',
+            blocked: 'Mantenimiento',
+            assigned: 'Comprometido',
+            free: 'Libre'
+        }[state];
+
+        const selectable =
+            !adminPage &&
+            !publicPage &&
+            state === 'free';
+
+        return `
+
+            <button
+                class="space ${state} ${selectable && selected === s.id
+                ? 'selected'
+                : ''
+            }"
+                style="grid-area:p${Number(s.id)}"
+                data-space="${Number(s.id)}"
+                ${selectable
+                ? `aria-pressed="${selected === s.id}"`
+                : 'disabled'
+            }
+            >
+
+                <strong>${p(s.id)}</strong>
+
+                ${label}
+
+            </button>
+
+        `;
+
+    }).join('');
+
+
+    $('mapHint').textContent = online
+        ? 'Selecciona un espacio disponible. Puedes cambiar tu elección.'
+        : 'La disponibilidad no puede confirmarse en este momento.';
+
+    $('suggestion').textContent = '';
+
+    if (!adminPage && !publicPage) {
+
+        if (!online) {
+
+            $('suggestion').innerHTML = `
+
+                <div class="alert-line">
+
+                    <b>Monitoreo no disponible</b>
+
+                    <p>
+                        Espera a que se restablezca la conexión.
+                    </p>
+
+                </div>
+
+            `;
+
+        } else if (free.length === 0) {
+
+            $('suggestion').innerHTML = `
+
+                <div class="assistant">
+
+                    <b>No hay espacios disponibles</b>
+
+                    <p>
+                        Consulta las reservaciones y la fila virtual.
+                    </p>
+
+                    <button data-go="reserve">
+                        Consultar disponibilidad
+                    </button>
+
+                </div>
+
+            `;
+
+        } else if (selected !== null) {
+
+            $('suggestion').innerHTML = `
+
+                <div class="assistant">
+
+                    <b>
+                        Espacio recomendado: ${p(free[0].id)}
+                    </b>
+
+                    <p>
+                        Tu destino elegido: ${p(selected)}
+                    </p>
+
+                    <p>
+                        Puedes estacionarte en cualquier otro
+                        espacio habilitado y disponible.
+                    </p>
+
+                    <small>
+                        Esta selección no reserva un espacio
+                        exclusivo. La disponibilidad puede
+                        cambiar antes de llegar.
+                    </small>
+
+                </div>
+
+            `;
+
+        }
+
+    }
+
+
+    $('overview').hidden = !isAdmin();
+
+    $('donut').innerHTML = online
+        ? `
+            <div class="donut" style="--pct:${pct}%">
+                <span>${pct}%</span>
+            </div>
+        `
+        : '<p>Sin lectura confiable.</p>';
+
+    $('overviewStats').innerHTML =
+
+        row(
+            'Ocupados',
+            online ? occupied : '—'
+        ) +
+
+        row(
+            'Bloqueados',
+            spaces.filter(s => s.blocked).length
+        ) +
+
+        row(
+            'Cupos directos',
+            online ? direct ?? '—' : '—'
+        );
+
+    $('quick').hidden = !isAdmin();
+
+    $('driverCTA').hidden =
+        adminPage || publicPage;
+
+    $('adminInsights').hidden = !isAdmin();
+
+
+    const a = data.analytics || {};
+
+    const alerts =
+        a.alerts || (a.alert ? [a.alert] : []);
+
+    $('quickAlerts').innerHTML = (
+
+        !online
+            ? ['Cámara sin lectura confiable.']
+            : alerts.length
+                ? alerts
+                : ['Sin recomendaciones adicionales.']
+
+    ).map(x => `
+
+        <div class="alert-line">
+            ${esc(x)}
+        </div>
+
+    `).join('');
+
+
+    $('loginForm').hidden = !!data.user;
+    $('logout').hidden = !data.user;
+    $('support').hidden = !isDriver();
+
+    if (!data.user) {
+
+        $('account').innerHTML = adminPage
+
+            ? `
+                <p>
+                    Inicia sesión con tu cuenta administrativa.
+                </p>
+            `
+
+            : `
+                <p>
+                    Consulta la disponibilidad libremente.
+                    Inicia sesión para reservar.
+                </p>
+            `;
+
+    } else if (
+
+        (adminPage && role() !== 'admin') ||
+
+        (!adminPage &&
+            !publicPage &&
+            role() !== 'driver')
+
+    ) {
+
+        $('account').innerHTML = `
+
+            <div class="alert-line">
+
+                <b>
+                    Estás utilizando otra clase de cuenta.
+                </b>
+
+                <p>
+                    Cierra sesión e inicia con la cuenta
+                    correspondiente a este portal.
+                </p>
+
+            </div>
+
+        `;
+
+    } else {
+
+        $('account').innerHTML = `
+
+            <p>
+                <b>${esc(data.user.name)}</b>
+            </p>
+
+            <p>
+                ${esc(data.user.carnet || 'Administrador')}
+            </p>
+
+        `;
+
+    }
+
+
+    if (isDriver()) {
+
+        renderReserve();
+
+    } else {
+
+        $('reserveState').innerHTML = `
+
+            <p>
+                Inicia sesión con tu cuenta institucional.
+            </p>
+
+            <button data-go="profile">
+                Iniciar sesión
+            </button>
+
+        `;
+
+        $('queueState').textContent = '';
+        $('reserveActions').textContent = '';
+
+    }
+
+    // Información administrativa.
+
+    if (isAdmin()) {
+
+        renderAdmin();
+        renderInsights();
+        loadHistory();
+
+    } else {
+
+        occupancyHistory = [];
+        historyUpdated = 0;
+
+        for (const id of [
+            'adminKpis',
+            'homeTrend',
+            'homeRotation',
+            'reportTrend'
+        ]) {
+            $(id).textContent = '';
+        }
+
+        for (const id of [
+            'maintenance',
+            'incidents',
+            'allreservations',
+            'allqueue',
+            'reports',
+            'rotation',
+            'events'
+        ]) {
+            $(id).textContent = '';
+        }
+
+        $('camera').hidden = true;
+        $('camera').removeAttribute('src');
+
+        settingsLoaded = false;
+
+    }
+
+}
+
+
+function renderReserve() {
+
+    const r = (data.reservations || []).find(
+        x => x.status === 'active'
+    );
+
+    const q = (data.queue || []).find(
+        x => ['waiting', 'offered'].includes(x.status)
+    );
+
+    $('reserveState').innerHTML = r
+
+        ? `
+
+            <div class="metric">
+
+                <small>Reserva activa</small>
+
+                <div
+                    class="countdown"
+                    data-expiry="${Number(r.expires)}"
+                >
+                    —
+                </div>
+
+                <p>
+                    Al llegar, confirma desde aquí.
+                    Puedes cambiar tu destino en el mapa.
+                </p>
+
+            </div>
+
+        `
+
+        : '<p>No tienes una reserva activa.</p>';
+
+    $('queueState').innerHTML = q
+
+        ? `
+
+            <p>
+                ${q.status === 'offered'
+            ? 'Cupo ofrecido'
+            : 'En espera · posición ' +
+            esc(q.position ?? '—')
+        }
+            </p>
+
+            ${q.status === 'offered'
+
+            ? `
+                        <div
+                            class="countdown"
+                            data-expiry="${Number(q.expires)}"
+                        >
+                            —
+                        </div>
+                    `
+
+            : ''
+        }
+
+        `
+
+        : '';
+
+    $('reserveActions').innerHTML =
+
+        '<div class="actions">' +
+
+        (
+
+            r
+
+                ? button(
+                    'Cancelar reserva',
+                    'cancel',
+                    r.id
+                ) +
+
+                (
+                    data.online
+                        ? button(
+                            'Ya llegué',
+                            'arrive',
+                            r.id
+                        )
+                        : ''
+                )
+
+                : q
+
+                    ? (
+
+                        q.status === 'offered' && data.online
+
+                            ? button(
+                                'Aceptar cupo',
+                                'accept',
+                                q.id
+                            )
+
+                            : ''
+
+                    ) +
+
+                    button(
+                        'Salir de la fila',
+                        'leavequeue'
+                    )
+
+                    : data.online
+
+                        ? (
+
+                            data.reservable
+
+                                ? button(
+                                    'Reservar cupo',
+                                    'reserve'
+                                )
+
+                                : button(
+                                    'Entrar a fila virtual',
+                                    'queue'
+                                )
+
+                        )
+
+                        : ''
+
+        ) +
+
+        '</div>';
+
+    tick();
+
+}
+
+
+function renderAdmin() {
+
+    const a = data.analytics || {};
+
+
+    $('cameraStatus').textContent = data.online
+        ? 'Última imagen procesada'
+        : 'Fuente desconectada';
+
+    if (active === 'monitor' && data.online) {
+
+        $('camera').hidden = false;
+
+        $('camera').src =
+            '/api/imagen?t=' + Date.now();
+
+    } else {
+
+        $('camera').hidden = true;
+
+    }
+
+
+    list('maintenance', data.spaces, s => item(
+
+        `${p(s.id)} · ${s.occupied
+            ? 'Ocupado'
+            : s.blocked
+                ? 'Mantenimiento'
+                : 'Libre'
+        }`,
+
+        data.online &&
+            !s.occupied &&
+            !(s.assigned ?? (s.visit != null))
+
+            ? button(
+                s.blocked ? 'Habilitar' : 'Bloquear',
+                'block',
+                s.id
+            )
+
+            : ''
+
+    ));
+
+
+    list('incidents', data.incidents, v => item(
+
+        esc(v.description) + ' · ' +
+        (v.resolved ? 'Resuelta' : 'Abierta'),
+
+        v.resolved
+            ? ''
+            : button('Resolver', 'resolve', v.id)
+
+    ));
+
+
+    list(
+
+        'allreservations',
+
+        (data.allreservations || []).filter(
+            v => v.status === 'active'
+        ),
+
+        v => item(
+            'Reserva #' +
+            esc(v.id) +
+            ' · vence ' +
+            fmt(v.expires)
+        )
+
+    );
+
+
+    list(
+
+        'allqueue',
+
+        (data.allqueue || []).filter(
+            v => ['waiting', 'offered'].includes(v.status)
+        ),
+
+        v => item(
+
+            'Solicitud #' +
+            esc(v.id) +
+            ' · ' +
+
+            (
+                v.status === 'offered'
+                    ? 'Oferta'
+                    : 'En espera'
+            )
+
+        )
+
+    );
+
+
+    list(
+
+        'events',
+
+        a.history ?? data.events,
+
+        v => item(
+
+            esc(fmt(v.created)) +
+            ' · ' +
+            esc(v.kind) +
+            ' · ' +
+            esc(v.detail)
+
+        )
+
+    );
+
+
+    if (!settingsLoaded) {
+
+        for (const k of ['limit', 'minutes']) {
+
+            $('settingsForm').elements[k].value =
+                data[k] ?? '';
+
+        }
+
+        settingsLoaded = true;
+
+    }
+
+}
+
+
+const validNum = v =>
+    typeof v === 'number' &&
+    Number.isFinite(v) &&
+    v >= 0;
+
+const displayNum = v =>
+    validNum(v) ? v : '—';
+
+
+function rotationChart(rows) {
+
+    if (!Array.isArray(rows) || !rows.length) {
+
+        return '<p>Sin registros de rotación.</p>';
+
+    }
+
+    const values = rows.filter(v =>
+
+        validNum(v.total) &&
+        Number.isInteger(v.space) &&
+        v.space >= 1 &&
+        v.space <= 6
+
+    ).sort((a, b) => a.space - b.space);
+
+    if (!values.length) {
+
+        return '<p>Sin registros válidos.</p>';
+
+    }
+
+    const max = Math.max(
+        1,
+        ...values.map(v => v.total)
+    );
+
+    return values.map(v => `
+
+        <div class="rotation-row">
+
+            <b>${p(v.space)}</b>
+
+            <progress
+
+                max="${max}"
+
+                value="${v.total}"
+
+                aria-label="${p(v.space)}:
+                ${v.total} visitas registradas"
+
+            ></progress>
+
+            <b>${v.total}</b>
+
+        </div>
+
+    `).join('') +
+
+        `
+        <p class="chart-note">
+            Visitas con estacionamiento registradas
+            por el servidor.
         </p>
     `;
 
-    $('map').innerHTML = '';
-    $('driver').hidden = true;
-    $('admin').hidden = true;
-    $('auth').hidden = true;
+}
 
-    notice(e.message);
+
+function trendChart() {
+
+    const records = occupancyHistory
+
+        .filter(v =>
+
+            validNum(v.ocupados) &&
+            v.ocupados <= 6 &&
+            Number.isFinite(Date.parse(v.fecha))
+
+        )
+
+        .sort(
+            (a, b) =>
+                Date.parse(a.fecha) -
+                Date.parse(b.fecha)
+        )
+
+        .slice(-24);
+
+    if (!records.length) {
+
+        return `
+
+            <p>
+                Sin historial de ocupación disponible.
+                No se generan datos artificiales.
+            </p>
+
+        `;
+
+    }
+
+    const first = Date.parse(records[0].fecha);
+
+    const last = Date.parse(
+        records.at(-1).fecha
+    );
+
+    const span = Math.max(1, last - first);
+
+    const x = v =>
+
+        32 + 264 *
+        (Date.parse(v.fecha) - first) / span;
+
+    const y = v =>
+
+        118 - 96 * v.ocupados / 6;
+
+    const points = records.map(
+
+        v => `${x(v)},${y(v)}`
+
+    ).join(' ');
+
+    const dateLabel = v =>
+
+        new Date(v).toLocaleString('es-SV', {
+
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+
+        });
+
+    return `
+
+        <svg
+            class="trend-svg"
+            viewBox="0 0 320 144"
+            role="img"
+            aria-label="Ocupación registrada de cero a seis espacios"
+        >
+
+            ${[0, 2, 4, 6].map(n => `
+
+                <line
+
+                    x1="32"
+                    x2="296"
+
+                    y1="${118 - 16 * n}"
+                    y2="${118 - 16 * n}"
+
+                    stroke="#e3e8f2"
+
+                />
+
+                <text
+
+                    x="22"
+                    y="${122 - 16 * n}"
+
+                    text-anchor="end"
+                    fill="#69768d"
+                    font-size="10"
+
+                >
+                    ${n}
+                </text>
+
+            `).join('')}
+
+            <polyline
+
+                points="${points}"
+
+                stroke="#6554dc"
+                stroke-width="2.5"
+                fill="none"
+
+            />
+
+            ${records.map(v => `
+
+                <circle
+
+                    cx="${x(v)}"
+                    cy="${y(v)}"
+
+                    r="3"
+                    fill="#6554dc"
+
+                >
+
+                    <title>
+
+                        ${esc(dateLabel(v.fecha))}:
+                        ${v.ocupados} ocupados
+
+                    </title>
+
+                </circle>
+
+            `).join('')}
+
+        </svg>
+
+        <div class="chart-range">
+
+            <span>
+                ${esc(dateLabel(first))}
+            </span>
+
+            <span>
+                ${esc(dateLabel(last))}
+            </span>
+
+        </div>
+
+        <p class="chart-note">
+
+            Últimos ${records.length} registros de cambios;
+            no es un promedio horario ni una predicción.
+
+        </p>
+
+        <details>
+
+            <summary>
+                Ver datos de la gráfica
+            </summary>
+
+            ${records.map(v =>
+
+        row(
+            dateLabel(v.fecha),
+            v.ocupados + ' ocupados'
+        )
+
+    ).join('')}
+
+        </details>
+
+    `;
 
 }
-}
-start();
-    setInterval(() => { if (!busy) refresh() }, 1500); if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => { });
 
-async function api(path, body) { let r = await fetch('/api/institucional/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); let j = await r.json(); if (!r.ok) throw Error(j.error || 'Error'); return j }
-async function start() { let token = new URLSearchParams(location.hash.slice(1)).get('acceso'); if (token) { history.replaceState(null, '', location.pathname); try { await api('acceso', { token }); notice('Acceso institucional concedido') } catch (e) { notice(e.message) } } await refresh() }
-async function validateCard() { try { let u = await api('validar', { carnet: $('carnet').value }); $('identity').textContent = u.name + ' · ' + u.code + ' · Habilitado'; if (u.vehicles.length === 1) $('plate').value = u.vehicles[0].plate; else if (u.vehicles.length > 1) $('identity').textContent += ' · Vehículos: ' + u.vehicles.map(v => v.plate).join(', ') } catch (e) { $('identity').textContent = e.message } }
-async function readCard() { try { let f = $('cardPhoto').files[0]; if (!f) return; let b = new FormData(); b.append('imagen', f); let r = await fetch('/api/institucional/leer', { method: 'POST', body: b }); let j = await r.json(); if (!r.ok) throw Error(j.error || 'QR no legible'); $('carnet').value = j.carnet; await validateCard() } catch (e) { notice(e.message) } }
-let qrExpiry = 0; async function issueQR() { try { let j = await api('qr', { carnet: $('carnet').value }); $('qrImage').src = j.image; qrExpiry = j.expires; $('qrPanel').hidden = false; updateQR() } catch (e) { notice(e.message) } }
-function updateQR() { if (!qrExpiry) return; let n = Math.max(0, Math.ceil(qrExpiry - Date.now() / 1000)); $('qrTimer').textContent = n ? 'Vence en ' + n + ' segundos' : 'QR vencido'; $('qrImage').hidden = !n } setInterval(updateQR, 250);
+function renderInsights() {
+
+    if (!isAdmin()) return;
+
+    const a = data.analytics || {};
+
+    const s = a.statistics || {};
+
+    const kpis = [
+
+        [
+            'Visitas finalizadas',
+            displayNum(a.completed)
+        ],
+
+        [
+            'Duración promedio',
+
+            validNum(a.average_minutes) &&
+                a.completed > 0
+
+                ? a.average_minutes + ' min'
+
+                : '—'
+        ],
+
+        [
+            'Reservas vencidas',
+            displayNum(a.expired)
+        ],
+
+        [
+            'Incidencias abiertas',
+            displayNum(a.incidents)
+        ],
+
+        [
+            'Usuarios en espera',
+            displayNum(a.waiting)
+        ],
+
+        [
+            'Bloqueados',
+            displayNum(a.blocked)
+        ],
+
+        [
+            'Asignados',
+            displayNum(a.assigned)
+        ],
+
+        [
+            'Reservas / ofertas',
+            displayNum(a.holds ?? data.holds)
+        ],
+
+        [
+            'Disponibilidad física',
+
+            data.online &&
+                validNum(s.porcentaje_disponibilidad)
+
+                ? s.porcentaje_disponibilidad + '%'
+
+                : '—'
+        ],
+
+        [
+            'Capacidad',
+            displayNum(s.total ?? data.spaces?.length)
+        ]
+
+    ];
+
+    $('adminKpis').innerHTML =
+
+        kpis.slice(0, 8)
+
+            .map(v => metric(...v))
+
+            .join('');
+
+    $('reports').innerHTML =
+
+        kpis.map(v => metric(...v)).join('');
+
+    $('rotation').innerHTML =
+
+        $('homeRotation').innerHTML =
+
+        rotationChart(a.rotation);
+
+    $('reportTrend').innerHTML =
+
+        $('homeTrend').innerHTML =
+
+        trendChart();
+
+}
+
+
+async function loadHistory() {
+
+    if (
+
+        historyBusy ||
+
+        Date.now() - historyUpdated < 15000 ||
+
+        !isAdmin()
+
+    ) return;
+
+    historyBusy = true;
+
+    historyUpdated = Date.now();
+
+    try {
+
+        const r = await fetch('/api/historial', {
+
+            cache: 'no-store'
+
+        });
+
+        if (!r.ok) throw Error();
+
+        const j = await r.json();
+
+        if (isAdmin()) {
+
+            occupancyHistory =
+
+                Array.isArray(j.historial)
+
+                    ? j.historial.filter(
+
+                        v =>
+                            !v.fuente ||
+                            v.fuente === data.source
+
+                    )
+
+                    : [];
+
+            renderInsights();
+
+        }
+
+    } catch {
+
+        occupancyHistory = [];
+
+        if (isAdmin()) {
+
+            renderInsights();
+
+        }
+
+    } finally {
+
+        historyBusy = false;
+
+    }
+
+}
+
+
+function tick() {
+
+    document.querySelectorAll(
+        '[data-expiry]'
+    ).forEach(e => {
+
+        let n = Math.max(
+
+            0,
+
+            Math.ceil(
+
+                Number(e.dataset.expiry) -
+                Date.now() / 1000
+
+            )
+
+        );
+
+        e.textContent = Number.isFinite(n)
+
+            ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')
+            }`
+
+            : '—';
+
+    });
+
+}
+
+function notice(s) {
+
+    $('notice').textContent = s;
+
+}
+
+
+async function refresh() {
+
+    if (loading) return;
+
+    loading = true;
+
+    try {
+
+        const response = await fetch('/api/estado?portal=' + currentPortal, {
+
+            cache: 'no-store'
+
+        });
+
+        if (!response.ok) {
+
+            throw new Error(
+                'No se pudo consultar el estacionamiento.'
+            );
+
+        }
+
+        const next = await response.json();
+
+        if (!Array.isArray(next.spaces)) {
+
+            throw new Error(
+                'El servidor todavía no proporciona los datos del portal.'
+            );
+
+        }
+
+        data = next;
+
+        render();
+
+    } catch (error) {
+
+
+        const previousSpaces = Array.isArray(data.spaces)
+
+            ? data.spaces
+
+            : [];
+
+        data = {
+
+            demo: data.demo === true,
+
+            source: data.source,
+
+            online: false,
+
+            user: null,
+
+            available: null,
+
+            reservable: false,
+
+            spaces: previousSpaces.map(space => ({
+
+                id: space.id,
+
+                occupied: false,
+
+                blocked: false,
+
+                assigned: false
+
+            }))
+
+        };
+
+        occupancyHistory = [];
+
+        historyUpdated = 0;
+
+        render();
+
+        notice(error.message);
+
+    } finally {
+
+        loading = false;
+
+    }
+
+}
+
+
+async function act(action, params = {}) {
+
+    if (busy) return;
+
+    busy = true;
+
+    try {
+
+        const r = await fetch('/api/action', {
+
+            method: 'POST',
+
+            headers: {
+
+                'Content-Type': 'application/json',
+
+                ...(data.csrf
+
+                    ? {
+                        'X-CSRF-Token': data.csrf
+                    }
+
+                    : {})
+
+            },
+
+            body: JSON.stringify({
+
+                action,
+
+                ...params
+
+            })
+
+        });
+
+        const j = await r.json();
+
+        if (!r.ok || j.ok !== true) {
+
+            throw Error(
+                j.error || 'No se completó la operación'
+            );
+
+        }
+
+        notice(
+            j.message || 'Operación realizada'
+        );
+
+        if (
+
+            action === 'logout' ||
+
+            action === 'login'
+
+        ) {
+
+            settingsLoaded = false;
+
+        }
+
+        await refresh();
+
+        if (action === 'login') {
+
+            showView('home');
+
+        }
+
+        if (action === 'arrive') {
+
+            showView('home');
+
+        }
+
+    } catch (e) {
+
+        notice(e.message);
+
+    } finally {
+
+        busy = false;
+
+    }
+
+}
+
+
+document.body.classList.toggle(
+
+    'public',
+
+    publicPage
+
+);
+
+document.body.classList.toggle(
+
+    'driver-mode',
+
+    !adminPage && !publicPage
+
+);
+
+$('menuToggle').onclick = () =>
+
+    document.body.classList.toggle('menu-open');
+
+$('camera').onerror = () => {
+
+    $('camera').hidden = true;
+
+    $('cameraStatus').textContent =
+        'Imagen no disponible';
+
+};
+
+
+document.addEventListener('click', e => {
+
+    const b = e.target.closest('button');
+
+    if (!b) return;
+
+
+    if (b.dataset.go) {
+
+        showView(b.dataset.go);
+
+        if (active === 'monitor') {
+
+            refresh();
+
+        }
+
+    }
+
+
+    if (
+
+        b.dataset.space &&
+
+        availableSpaces().some(
+
+            s => s.id === Number(b.dataset.space)
+
+        )
+
+    ) {
+
+        selected = Number(b.dataset.space);
+
+        render();
+
+    }
+
+
+    if (b.dataset.action) {
+
+        const a = b.dataset.action;
+
+        if (
+
+            ['cancel', 'block', 'resolve'].includes(a) &&
+
+            !confirm('¿Confirmar esta operación?')
+
+        ) return;
+
+        act(a, {
+
+            ...(b.dataset.id
+
+                ? {
+                    id: Number(b.dataset.id)
+                }
+
+                : {}),
+
+            ...(a === 'arrive'
+
+                ? {
+                    preferred_space: selected
+                }
+
+                : {})
+
+        });
+
+    }
+
+
+    if (b.dataset.legal) {
+
+        openLegal(b.dataset.legal);
+
+    }
+
+});
+
+for (const [id, action] of [
+
+    ['loginForm', 'login'],
+
+    ['reportForm', 'report'],
+
+    ['settingsForm', 'settings']
+
+]) {
+
+    $(id).onsubmit = e => {
+
+        e.preventDefault();
+
+        act(
+
+            action,
+
+            Object.fromEntries(
+
+                new FormData(e.target)
+
+            )
+
+        );
+
+    };
+
+}
+
+const legal = {
+
+    privacy: [
+
+        'Privacidad',
+
+        'Prototipo académico con cuentas ficticias. ' +
+
+        'Se prevé tratar identificador, nombre, sesión, ' +
+
+        'reservas, solicitudes de espera e incidencias ' +
+
+        'para gestionar cupos. No ingreses datos reales. ' +
+
+        'El equipo debe eliminar los registros de prueba ' +
+
+        'al finalizar la evaluación, salvo evidencias ' +
+
+        'anonimizadas. Para solicitudes, contacta al ' +
+
+        'equipo durante la feria. No existe integración ' +
+
+        'oficial con la universidad.'
+
+    ],
+
+    cookies: [
+
+        'Cookies y permisos',
+
+        'La sesión requiere una cookie del servidor; ' +
+
+        'el aviso se recuerda en localStorage. ' +
+
+        'No hay publicidad ni rastreo comercial en ' +
+
+        'esta interfaz. No solicita cámara, micrófono, ' +
+
+        'GPS ni contactos. La cámara de la maqueta ' +
+
+        'funciona fuera del navegador.'
+
+    ],
+
+    terms: [
+
+        'Términos de uso',
+
+        'Consulta los datos antes de llegar. ' +
+
+        'Usa una sola reserva y cancélala si no la necesitas. ' +
+
+        'Respeta las reglas físicas del estacionamiento. ' +
+
+        'La recomendación no concede exclusividad ni ' +
+
+        'verifica identidad vehicular.'
+
+    ],
+
+    notice: [
+
+        'Aviso legal y autores',
+
+        'PARKVISION UNIVERSITY · Prototipo académico ' +
+
+        'independiente, 2026. Equipo: ' +
+
+        'Xiomara Elizabeth Alfaro Ortez (integración), ' +
+
+        'Oscar Alberto Benavides Zelaya (identidad), ' +
+
+        'Alejandro Rafael Estrada Márquez (cámara), ' +
+
+        'Erick Abel León Amaya (analítica), ' +
+
+        'María Fernanda Orellana Argueta (interfaz), ' +
+
+        'Carlos David Quinteros Iraheta (visión artificial). ' +
+
+        'Confirmar créditos con el equipo antes de publicar.'
+
+    ],
+
+    security: [
+
+        'Seguridad',
+
+        'La autorización y las validaciones deben ' +
+
+        'realizarse en el servidor. No compartas contraseñas. ' +
+
+        'Reporta problemas al equipo sin publicar datos ' +
+
+        'personales. El prototipo requiere revisión técnica ' +
+
+        'antes de un despliegue real.'
+
+    ],
+
+    camera: [
+
+        'Procesamiento de imágenes',
+
+        'La cámara se orienta a la maqueta para detectar ' +
+
+        'espacios ocupados. No identifica rostros ni placas. ' +
+
+        'Los datos pueden quedar desactualizados por ' +
+
+        'desconexión o iluminación. No grabar asistentes ' +
+
+        'innecesariamente.'
+
+    ],
+
+    reservations: [
+
+        'Condiciones de reservación',
+
+        'La reserva representa capacidad lógica durante ' +
+
+        'un tiempo limitado, no exclusividad física. ' +
+
+        'Puede vencer o cancelarse. El conductor elige ' +
+
+        'cualquier espacio libre habilitado. No existe ' +
+
+        'barrera física ni verificación automática de ' +
+
+        'identidad vehicular.'
+
+    ],
+
+    licenses: [
+
+        'Tecnologías y licencias',
+
+        'Python, Flask, OpenCV, NumPy, Pillow, SQLite ' +
+
+        'y DroidCam. Cada tecnología conserva sus ' +
+
+        'condiciones de licencia. Consultar versiones ' +
+
+        'y avisos en la documentación técnica. Los textos ' +
+
+        'legales son borradores académicos, no certificación jurídica.'
+
+    ]
+
+};
+
+
+$('legalNav').innerHTML =
+
+    Object.entries(legal).map(([k, v]) => `
+
+        <button data-legal="${k}">
+
+            ${esc(v[0])}
+
+        </button>
+
+    `).join('');
+
+
+function openLegal(k) {
+
+    if (!legal[k]) return;
+
+    $('pvLegalTitle').textContent = legal[k][0];
+
+    $('pvLegalBody').textContent = legal[k][1];
+
+    if (k === 'cookies') {
+
+        const b = document.createElement('button');
+
+        b.textContent = 'Restablecer aviso';
+
+        b.onclick = () => {
+
+            try {
+
+                localStorage.removeItem('pv_privacy_v2');
+
+            } catch {
+
+
+            }
+
+            $('pvCookieBanner').hidden = publicPage;
+
+            $('pvLegalDialog').close();
+
+        };
+
+        $('pvLegalBody').append(
+
+            document.createElement('p'),
+
+            b
+
+        );
+
+    }
+
+    $('pvLegalDialog').showModal();
+
+}
+
+
+$('pvLegalClose').onclick = () =>
+
+    $('pvLegalDialog').close();
+
+
+$('pvCookieDismiss').onclick = () => {
+
+    try {
+
+        localStorage.setItem(
+
+            'pv_privacy_v2',
+
+            '1'
+
+        );
+
+    } catch {
+
+
+    }
+
+    $('pvCookieBanner').hidden = true;
+
+};
+
+try {
+
+    $('pvCookieBanner').hidden =
+
+        publicPage ||
+
+        localStorage.getItem('pv_privacy_v2') === '1';
+
+} catch {
+
+    $('pvCookieBanner').hidden = publicPage;
+
+}
+
+refresh();
+
+// Actualización automática cada dos segundos.
+setInterval(() => {
+
+    if (!busy) {
+
+        refresh();
+
+    }
+
+}, 2000);
+
+// Actualización de contadores cada segundo.
+setInterval(tick, 1000);
 
