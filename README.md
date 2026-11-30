@@ -6,9 +6,9 @@
 
 ## Descripción del proyecto
 
-**PARKVISION UNIVERSITY** es un sistema web académico desarrollado en Python con **Flask** y **SQLite** para el monitoreo de disponibilidad y la gestión operativa de estacionamientos de seis espacios (`P01` a `P06`)[cite: 10, 11].
+**PARKVISION UNIVERSITY** es un sistema web académico desarrollado en Python con **Flask** y **SQLite** para el monitoreo de disponibilidad y la gestión operativa de estacionamientos de seis espacios (`P01` a `P06`)
 
-En este segundo avance, el sistema integra captura y procesamiento de imágenes con **OpenCV**, modo de demostración con maqueta (`calibracion_maqueta/`), autenticación institucional, credenciales digitales con QR, portal del conductor (`/`) con mapa interactivo y sugerencia de destino, reservaciones con temporizador, fila virtual con oferta y aceptación de cupos, panel administrativo (`/admin`), pantalla pública (`/entrada`), analítica, historial, exportación a CSV y alertas mediante **Smart Assistant**[cite: 10, 11, 12].
+En este segundo avance, el sistema integra captura y procesamiento de imágenes con **OpenCV**, modo de demostración con maqueta (`calibracion_maqueta/`), autenticación institucional, credenciales digitales con QR, portal del conductor (`/`) con mapa interactivo y sugerencia de destino, reservaciones con temporizador, fila virtual con oferta y aceptación de cupos, panel administrativo (`/admin`), pantalla pública (`/entrada`), analítica, historial, exportación a CSV y alertas mediante **Smart Assistant**
 
 ## Integrantes del equipo
 
@@ -44,12 +44,12 @@ Entorno probado con **Python 3.14.6** y entorno virtual `.venv`:
 
 ## Funcionalidades implementadas (Segundo avance)
 
-- **Detección y modo maqueta:** procesamiento visual de los espacios `P01` a `P06` y simulación de escenas con `calibracion_maqueta/`[cite: 11].
-- **Portal del conductor (`/`):** consulta de espacios libres, ocupados y en mantenimiento (verde, rojo y gris), sugerencia de espacio, reservaciones con temporizador, confirmación de llegada o cancelación, fila virtual y aceptación de ofertas de cupo[cite: 11].
-- **Panel administrativo (`/admin`):** centro de operaciones, monitoreo, gestión de reservaciones, bloqueo/habilitación de espacios por mantenimiento, analítica, gráficas, historial, exportación CSV y alertas de **Smart Assistant**[cite: 12].
-- **Pantalla pública (`/entrada`):** consulta de disponibilidad y mapa del estacionamiento sin iniciar sesión[cite: 12].
-- **Autenticación y credenciales:** inicio y cierre de sesión institucional, validación de roles y credenciales digitales con código QR[cite: 11].
-- **Persistencia y reporte:** almacenamiento en SQLite (`datos/gestion.db`), padrón de demostración (`padron_demo.csv`) y evidencia documentada en `Segundo_Avance_Parkvision_Feria.pdf`[cite: 6, 12].
+- **Detección y modo maqueta:** procesamiento visual de los espacios `P01` a `P06` y simulación de escenas con `calibracion_maqueta/`
+- **Portal del conductor (`/`):** consulta de espacios libres, ocupados y en mantenimiento (verde, rojo y gris), sugerencia de espacio, reservaciones con temporizador, confirmación de llegada o cancelación, fila virtual y aceptación de ofertas de cupo
+- **Panel administrativo (`/admin`):** centro de operaciones, monitoreo, gestión de reservaciones, bloqueo/habilitación de espacios por mantenimiento, analítica, gráficas, historial, exportación CSV y alertas de **Smart Assistant**
+- **Pantalla pública (`/entrada`):** consulta de disponibilidad y mapa del estacionamiento sin iniciar sesión
+- **Autenticación y credenciales:** inicio y cierre de sesión institucional, validación de roles y credenciales digitales con código QR
+- **Persistencia y reporte:** almacenamiento en SQLite (`datos/gestion.db`), padrón de demostración (`padron_demo.csv`) y evidencia documentada en `Segundo_Avance_Parkvision_Feria.pdf`
 
 ## Instalación y cómo usarlo
 
