@@ -1,6 +1,6 @@
 # PARKVISION
 
-![Logo de PARKVISION](static/logo.jpg)
+![Logo de PARKVISION](static/PARKVISION_LOGO.jpg)
 
 > **PARKVISION UNIVERSITY** — *Sistema inteligente de detección y monitoreo de estacionamientos*
 
