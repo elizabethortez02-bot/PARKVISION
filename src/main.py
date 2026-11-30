@@ -1314,15 +1314,4 @@ if __name__ == "__main__":
     finally:
 
         camara.close()
-// Registro del Service Worker de PARKVISION
-if ("serviceWorker" in navigator && window.isSecureContext) {
-    window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js")
-            .then(() => {
-                console.log("PARKVISION PWA registrada correctamente");
-            })
-            .catch((error) => {
-                console.warn("Error al registrar Service Worker:", error);
-            });
-    });
-}
+
