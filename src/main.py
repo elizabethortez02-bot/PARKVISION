@@ -4,6 +4,8 @@
 
 import os
 import json
+import csv
+import io
 import time
 import secrets
 import sqlite3
@@ -749,6 +751,67 @@ def api_historial():
         historial=registros
     )
 
+# EXPORTACION CSV DEL HISTORIAL DE EVENTOS
+
+@app.route("/api/report.csv")
+def api_report_csv():
+
+    with g.tx() as c:
+
+        usuario = usuario_actual(c)
+
+        if (
+            not usuario
+            or usuario["role"] != "admin"
+        ):
+            return jsonify(
+                error="No autorizado"
+            ), 403
+
+        eventos = g.rows(
+            c,
+            """
+            SELECT created, kind, detail
+            FROM events
+            ORDER BY id DESC
+            LIMIT 100
+            """
+        )
+
+    salida = io.StringIO()
+    escritor = csv.writer(salida, delimiter=";")
+
+    escritor.writerow([
+        "Fecha",
+        "Tipo de evento",
+        "Detalle"
+    ])
+
+    for evento in eventos:
+
+        detalle = str(evento["detail"] or "")
+
+        if detalle.lstrip().startswith(
+            ("=", "+", "-", "@")
+        ):
+            detalle = "'" + detalle
+
+        escritor.writerow([
+            datetime.fromtimestamp(
+                evento["created"]
+            ).strftime("%d/%m/%Y %H:%M:%S"),
+            evento["kind"],
+            detalle
+        ])
+
+    return Response(
+        salida.getvalue().encode("utf-8-sig"),
+        content_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition":
+                "attachment; filename=parkvision_eventos.csv"
+        }
+    )
 
 # IMAGEN PROCESADA DE LA MAQUETA
 
