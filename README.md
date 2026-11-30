@@ -2,6 +2,9 @@
 
 ## Sistema inteligente de detección y monitoreo de estacionamientos
 
+![<img width="1024" height="1024" alt="PARKVISION_LOGO" src="https://github.com/user-attachments/assets/edc436a7-9012-4832-a5aa-690b2f5682e5" />
+](static/logo.jpg)
+
 ### Descripción del proyecto
 
 PARKVISION es un prototipo académico desarrollado en Python que utiliza técnicas de visión artificial para identificar espacios de estacionamiento libres y ocupados.
