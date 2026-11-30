@@ -17,3 +17,5 @@ venv/
 .env
 /datos/
 /calibracion_maqueta/actual.jpg
+# Configuracion local de demostracion
+/iniciar_demo.bat
