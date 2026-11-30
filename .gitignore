@@ -19,3 +19,5 @@ venv/
 /calibracion_maqueta/actual.jpg
 # Configuracion local de demostracion
 /iniciar_demo.bat
+
+/datos_pre_feria/
