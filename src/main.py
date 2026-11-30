@@ -4,6 +4,8 @@
 
 import os
 import json
+import csv
+import io
 import time
 import secrets
 import sqlite3
@@ -15,7 +17,8 @@ import cv2
 
 from flask import (
     Flask, render_template, jsonify,
-    request, session, Response
+    request, session, Response,
+    send_from_directory
 )
 
 from werkzeug.security import (
@@ -68,7 +71,17 @@ app.config.update(
     MAX_CONTENT_LENGTH=16384
 )
 
+# SERVICE WORKER - PWA
 
+@app.route("/sw.js")
+def service_worker():
+    respuesta = send_from_directory(
+        app.static_folder,
+        "sw.js",
+        mimetype="application/javascript"
+    )
+    respuesta.headers["Cache-Control"] = "no-cache"
+    return respuesta
 # MODULOS DE ALEJANDRO Y DAVID
 
 camara = Camara(INDICE_CAMARA)
@@ -749,6 +762,67 @@ def api_historial():
         historial=registros
     )
 
+# EXPORTACION CSV DEL HISTORIAL DE EVENTOS
+
+@app.route("/api/report.csv")
+def api_report_csv():
+
+    with g.tx() as c:
+
+        usuario = usuario_actual(c)
+
+        if (
+            not usuario
+            or usuario["role"] != "admin"
+        ):
+            return jsonify(
+                error="No autorizado"
+            ), 403
+
+        eventos = g.rows(
+            c,
+            """
+            SELECT created, kind, detail
+            FROM events
+            ORDER BY id DESC
+            LIMIT 100
+            """
+        )
+
+    salida = io.StringIO()
+    escritor = csv.writer(salida, delimiter=";")
+
+    escritor.writerow([
+        "Fecha",
+        "Tipo de evento",
+        "Detalle"
+    ])
+
+    for evento in eventos:
+
+        detalle = str(evento["detail"] or "")
+
+        if detalle.lstrip().startswith(
+            ("=", "+", "-", "@")
+        ):
+            detalle = "'" + detalle
+
+        escritor.writerow([
+            datetime.fromtimestamp(
+                evento["created"]
+            ).strftime("%d/%m/%Y %H:%M:%S"),
+            evento["kind"],
+            detalle
+        ])
+
+    return Response(
+        salida.getvalue().encode("utf-8-sig"),
+        content_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition":
+                "attachment; filename=parkvision_eventos.csv"
+        }
+    )
 
 # IMAGEN PROCESADA DE LA MAQUETA
 
@@ -1231,8 +1305,7 @@ if __name__ == "__main__":
     try:
 
         app.run(
-            host="127.0.0.1",
-            port=5000,
+            host=os.getenv("PARKVISION_HOST", "127.0.0.1"),            port=5000,
             debug=False,
             use_reloader=False,
             threaded=True
@@ -1241,3 +1314,4 @@ if __name__ == "__main__":
     finally:
 
         camara.close()
+
