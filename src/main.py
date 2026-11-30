@@ -17,7 +17,8 @@ import cv2
 
 from flask import (
     Flask, render_template, jsonify,
-    request, session, Response
+    request, session, Response,
+    send_from_directory
 )
 
 from werkzeug.security import (
@@ -70,7 +71,17 @@ app.config.update(
     MAX_CONTENT_LENGTH=16384
 )
 
+# SERVICE WORKER - PWA
 
+@app.route("/sw.js")
+def service_worker():
+    respuesta = send_from_directory(
+        app.static_folder,
+        "sw.js",
+        mimetype="application/javascript"
+    )
+    respuesta.headers["Cache-Control"] = "no-cache"
+    return respuesta
 # MODULOS DE ALEJANDRO Y DAVID
 
 camara = Camara(INDICE_CAMARA)
@@ -1303,3 +1314,15 @@ if __name__ == "__main__":
     finally:
 
         camara.close()
+// Registro del Service Worker de PARKVISION
+if ("serviceWorker" in navigator && window.isSecureContext) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js")
+            .then(() => {
+                console.log("PARKVISION PWA registrada correctamente");
+            })
+            .catch((error) => {
+                console.warn("Error al registrar Service Worker:", error);
+            });
+    });
+}
