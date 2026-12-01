@@ -215,6 +215,55 @@ Las credenciales iniciales generadas se muestran en la terminal. Deben conservar
 | Panel administrativo | http://127.0.0.1:5000/admin |
 | Pantalla pública | http://127.0.0.1:5000/entrada |
 
+## Acceso desde Internet
+
+PARKVISION UNIVERSITY dispone de una dirección permanente de acceso mediante Netlify:
+
+https://parkvision-university.netlify.app/
+
+El acceso externo se realiza mediante Cloudflare Tunnel, que permite conectar los dispositivos de los usuarios con el servidor Flask.
+
+### Activación del acceso externo
+
+Con el servidor Flask ejecutándose, abrir una segunda terminal CMD y ejecutar:
+
+```cmd
+cloudflared tunnel --url http://127.0.0.1:5000
+```
+
+Cloudflare proporcionará una dirección temporal de acceso. Si esta dirección cambia, deberá actualizarse la redirección del sitio de Netlify y publicar nuevamente los archivos de acceso.
+
+El servidor Flask y el túnel de Cloudflare deben permanecer activos durante la utilización del sistema.
+
+### Código QR de acceso permanente
+
+Escanear el siguiente código QR para ingresar a PARKVISION UNIVERSITY desde un dispositivo móvil.
+
+<p align="center">
+  <img src="QR_PARKVISION.png" width="220" alt="QR de acceso a PARKVISION">
+</p>
+
+El código QR dirige a la dirección permanente de Netlify, por lo que no necesita modificarse cuando cambia la dirección temporal de Cloudflare.
+
+Este código QR es de acceso general a la plataforma y es independiente de las credenciales digitales temporales de los usuarios.
+
+## Arquitectura de funcionamiento
+
+El sistema utiliza una arquitectura cliente-servidor centralizada.
+
+- Servidor Flask: ejecuta la lógica principal del sistema.
+- OpenCV: procesa las imágenes del estacionamiento.
+- SQLite: almacena la información operativa.
+- Cloudflare Tunnel: permite el acceso externo al servidor.
+- Netlify: proporciona una dirección permanente de acceso.
+- Dispositivos cliente: permiten consultar y utilizar las interfaces mediante un navegador.
+
+Para la demostración en la feria, se utilizará una computadora como servidor central y otros dispositivos para visualizar las interfaces del sistema.
+
+En una implementación real, se recomienda utilizar un servidor dedicado, un dominio institucional y una conexión permanente con las cámaras del estacionamiento.
+
+
+
 ## Usuarios institucionales de demostración
 
 | Identificador | Nombre | Estado |
@@ -319,11 +368,12 @@ PARKVISION utiliza SQLite para almacenar información operativa.
 
 Ambas bases de datos se generan automáticamente durante la ejecución y se almacenan en la carpeta datos/.
 
+
 ## Documentación
 
-- Informe_PARKVISION.pdf
-- Segundo_Avance_Parkvision_Feria.pdf
-
+- [Informe del proyecto](Informe_PARKVISION.pdf)
+- [Segundo avance](Segundo_Avance_Parkvision_Feria.pdf)
+- [Manual de usuario](Manual_Usuario_PARKVISION.pdf)
 ## Contexto académico
 
 Proyecto desarrollado para la asignatura Programación Computacional III de la Universidad Gerardo Barrios.
@@ -332,9 +382,14 @@ PARKVISION UNIVERSITY es un prototipo académico diseñado para demostrar la int
 
 ## Estado del proyecto
 
-Segundo avance integrado, con funcionalidades principales implementadas y pruebas de integración en desarrollo.
+Prototipo académico con los módulos principales integrados, documentación de instalación, manual de usuario, acceso externo mediante Cloudflare Tunnel y dirección permanente mediante Netlify.
 
----
+Pendiente de validación final conjunta con la cámara real de la maqueta antes de su presentación en la Feria de Desarrollo de Software.
 
+<<<<<<< HEAD
 PARKVISION UNIVERSITY © 2026 — Equipo de desarrollo.
+>>>>>>> origin/parkvision-university
+=======
+
+PARKVISION UNIVERSITY © 2026 — EXOCAF.
 >>>>>>> origin/parkvision-university
